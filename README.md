@@ -28,7 +28,7 @@ Both connectors use `create_*`, `get_*`, `update_*`, and `delete_*` action IDs
 for CRUD, plus list/search and provider-specific actions. The SDK does not
 require every connector to expose CRUD methods. Host results use `connectorId`, `actionId`, `ok`, `status`, `summary`, and optional
 `data`. Provider payloads stay inside `data`. The connector targets
-`@bitsentry/connector-sdk` 0.2.0 (`contractVersion: 2`) and uses its HTTP, parser,
+`@bitsentry/connector-sdk` 0.4.0 (`contractVersion: 2`) and uses its HTTP, parser,
 and persistence contracts directly.
 
 ## Install in BitSentry
