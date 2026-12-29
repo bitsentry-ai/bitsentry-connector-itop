@@ -1,4 +1,4 @@
-# iTop plugin
+# iTop connector
 
 CRUD and lifecycle actions for iTop tickets, requests, and CMDB objects. Runs
 through the BitSentry SDK in Desktop or Dashboard, or the standalone debug CLI.
@@ -18,34 +18,34 @@ pnpm --ignore-workspace test
 pnpm --ignore-workspace run build
 ```
 
-The build validates the plugin against the published SDK schema, checks unique
+The build validates the connector against the published SDK schema, checks unique
 action/field IDs, CRUD coverage, write labels, and matching versions. It produces
-`build/itop.plugin.js`, `build/index.yaml`, `build/descriptor.json`, and
-`build/checksums.sha256`. CI uploads that directory as the `plugin` artifact.
+`build/itop.connector.js`, `build/index.yaml`, `build/descriptor.json`, and
+`build/checksums.sha256`. CI uploads that directory as the `connector` artifact.
 
 The SDK contract is `actions[]` with declared fields, `riskLevel`, and `execute`.
-Both plugins use `create_*`, `get_*`, `update_*`, and `delete_*` action IDs
+Both connectors use `create_*`, `get_*`, `update_*`, and `delete_*` action IDs
 for CRUD, plus list/search and provider-specific actions. The SDK does not
-require every integration to expose CRUD methods. Host results use `pluginId`, `actionId`, `ok`, `status`, `summary`, and optional
-`data`. Provider payloads stay inside `data`. The plugin targets
-`@bitsentry/plugin-sdk` 0.2.0 (`contractVersion: 2`) and uses its HTTP, parser,
+require every connector to expose CRUD methods. Host results use `connectorId`, `actionId`, `ok`, `status`, `summary`, and optional
+`data`. Provider payloads stay inside `data`. The connector targets
+`@bitsentry/connector-sdk` 0.4.0 (`contractVersion: 2`) and uses its HTTP, parser,
 and persistence contracts directly.
 
 ## Install in BitSentry
 
 ```sh
-bitsentry plugin install itop --index-url /absolute/path/to/this-repository/build/index.yaml
-bitsentry plugin info itop --json
+bitsentry connector install itop --index-url /absolute/path/to/this-repository/build/index.yaml
+bitsentry connector info itop --json
 ```
 
 Desktop CE's build orchestrates an isolated frozen install/build for this
 submodule; it does not add these dependencies to CE's lockfile. The combined
-Desktop artifact index remains at `apps/desktop-ce/build/plugins/index.yaml`.
-Dashboard can use that index via `BITSENTRY_PLUGIN_INDEX_URL`; include `itop`
-in an explicitly configured `BITSENTRY_CLOUD_PLUGIN_ALLOWLIST`.
+Desktop artifact index remains at `apps/desktop-ce/build/connectors/index.yaml`.
+Dashboard can use that index via `BITSENTRY_CONNECTOR_INDEX_URL`; include `itop`
+in an explicitly configured `BITSENTRY_CLOUD_CONNECTOR_ALLOWLIST`.
 Desktop and Dashboard resolve their own credentials. No Prisma migration is
-needed to install or execute this plugin. Dashboard webhook receivers are a
-separate backend feature. Building does not update the public plugin catalog.
+needed to install or execute this connector. Dashboard webhook receivers are a
+separate backend feature. Building does not update the public connector catalog.
 
 ## Debug without the Desktop app
 
@@ -56,7 +56,7 @@ pnpm --ignore-workspace run debug
 ```
 
 Create a credentials file named `auth.local.json`, restrict its permissions, and
-set `BITSENTRY_PLUGIN_AUTH_FILE` to its absolute path. `*.local.json` and `.env*`
+set `BITSENTRY_CONNECTOR_AUTH_FILE` to its absolute path. `*.local.json` and `.env*`
 are ignored by Git. Never commit real credentials. The debug command reads auth
 from the file; it does not put credentials in command-line arguments.
 
@@ -72,7 +72,7 @@ URL (comma-separated for multiple allowed instances). Redirects are rejected.
 
 ```sh
 export ITOP_ALLOWED_BASE_URLS=https://itop.example.com/itop
-export BITSENTRY_PLUGIN_AUTH_FILE=/absolute/path/to/auth.local.json
+export BITSENTRY_CONNECTOR_AUTH_FILE=/absolute/path/to/auth.local.json
 pnpm --ignore-workspace run debug --action list_operations --show-data
 pnpm --ignore-workspace run debug --action get_object --input read.local.json --show-data
 ```
@@ -121,7 +121,7 @@ object, so a retry after a timeout can register a second one.
 Deletion targets one numeric ID. It defaults to `simulate: true`; actual deletion
 requires `simulate: false` and `confirmDelete: true`. Inspect the preview first.
 Pagination defaults to 25 objects, page 1, and allows at most 100 per request.
-The plugin requests REST API 1.4 so pagination is supported; use an installation
+The connector requests REST API 1.4 so pagination is supported; use an installation
 that supports it. Narrow `outputFields` (default `*`) to limit retrieved data.
 
 Requests honor cancellation/deadlines and time out after at most 30 seconds.

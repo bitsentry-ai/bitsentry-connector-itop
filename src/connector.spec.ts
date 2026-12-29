@@ -1,18 +1,18 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  CURRENT_PLUGIN_CONTRACT_VERSION,
-  assertPluginManifestSafety,
-  assertPluginPersistenceContract,
-  assertSupportedPluginContractVersion,
-  desktopCodePluginSchema,
-  toPluginDescriptor,
-  validatePluginConnectionConfig,
-  validatePluginResourceState,
-  type DesktopPluginCodeActionContext,
-  type DesktopPluginCodeActionHandlerResult,
-} from "@bitsentry/plugin-sdk";
-import { isPlainRecord } from "@bitsentry/plugin-sdk/parsers";
+  CURRENT_CONNECTOR_CONTRACT_VERSION,
+  assertConnectorManifestSafety,
+  assertConnectorPersistenceContract,
+  assertSupportedConnectorContractVersion,
+  desktopCodeConnectorSchema,
+  toConnectorDescriptor,
+  validateConnectorConnectionConfig,
+  validateConnectorResourceState,
+  type DesktopConnectorCodeActionContext,
+  type DesktopConnectorCodeActionHandlerResult,
+} from "@bitsentry/connector-sdk";
+import { isPlainRecord } from "@bitsentry/connector-sdk/parsers";
 import {
   createJsonResponse,
   createStubFetch,
@@ -21,9 +21,9 @@ import {
   createTextResponse,
   type StubFetch,
   type StubFetchStep,
-} from "@bitsentry/plugin-sdk/testing";
+} from "@bitsentry/connector-sdk/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { plugin } from "./plugin.js";
+import { connector } from "./connector.js";
 
 const BASE_URL = "https://itop.example.com/itop";
 const SECRET_TOKEN = "itop-secret-token-9f8e7d6c";
@@ -84,12 +84,14 @@ function installFetch(steps: readonly StubFetchStep[]): StubFetch {
 async function runAction(
   actionId: string,
   input: Record<string, unknown>,
-  overrides?: Partial<DesktopPluginCodeActionContext>,
-): Promise<DesktopPluginCodeActionHandlerResult> {
-  const target = plugin.actions.find((candidate) => candidate.id === actionId);
+  overrides?: Partial<DesktopConnectorCodeActionContext>,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
+  const target = connector.actions.find(
+    (candidate) => candidate.id === actionId,
+  );
   expect(target).toBeDefined();
   const context = createTestActionContext({
-    pluginId: plugin.id,
+    connectorId: connector.id,
     actionId,
     input,
     auth: { baseUrl: BASE_URL, authToken: SECRET_TOKEN },
@@ -119,26 +121,26 @@ function readPackageVersion(): string {
   return parsed.version;
 }
 
-describe("iTop plugin contract and persistence", () => {
+describe("iTop connector contract and persistence", () => {
   it("satisfies SDK 0.2.0 schema, manifest safety, persistence contract, and version match", () => {
-    const parsed = desktopCodePluginSchema.parse(plugin);
-    assertPluginPersistenceContract(parsed);
-    const descriptor = toPluginDescriptor(parsed);
-    assertSupportedPluginContractVersion(descriptor);
-    assertPluginManifestSafety(descriptor);
+    const parsed = desktopCodeConnectorSchema.parse(connector);
+    assertConnectorPersistenceContract(parsed);
+    const descriptor = toConnectorDescriptor(parsed);
+    assertSupportedConnectorContractVersion(descriptor);
+    assertConnectorManifestSafety(descriptor);
     expect(parsed.metadata?.contractVersion).toBe(
-      CURRENT_PLUGIN_CONTRACT_VERSION,
+      CURRENT_CONNECTOR_CONTRACT_VERSION,
     );
     expect(parsed.version).toBe(readPackageVersion());
   });
 
   it("normalizes persisted connection config endpoint, strips unknown keys, and rejects unsafe URLs", () => {
-    const validated = validatePluginConnectionConfig(plugin, 1, {
+    const validated = validateConnectorConnectionConfig(connector, 1, {
       endpoint: "https://itop.example.com/itop///",
     });
     expect(validated).toEqual({ endpoint: "https://itop.example.com/itop" });
     expect(
-      plugin.persistence!.validateConfig({
+      connector.persistence!.validateConfig({
         endpoint: "https://itop.example.com/itop/",
         ticketMapping: { priority: "urgency" },
         unexpectedSecret: "should-not-persist",
@@ -148,36 +150,36 @@ describe("iTop plugin contract and persistence", () => {
       ticketMapping: { priority: "urgency" },
     });
     expect(() =>
-      plugin.persistence!.validateConfig({
+      connector.persistence!.validateConfig({
         endpoint: "http://itop.example.com/itop",
       }),
     ).toThrow(/https:/i);
-    expect(() => plugin.persistence!.validateConfig({ endpoint: "" })).toThrow(
-      /endpoint/i,
-    );
+    expect(() =>
+      connector.persistence!.validateConfig({ endpoint: "" }),
+    ).toThrow(/endpoint/i);
   });
 
   it("validates ticket resource state and rejects wrong resourceType, version, or shape", () => {
     const state = { id: 42, ref: "R-000042" };
-    expect(validatePluginResourceState(plugin, "ticket", 1, state)).toEqual(
-      state,
-    );
+    expect(
+      validateConnectorResourceState(connector, "ticket", 1, state),
+    ).toEqual(state);
     expect(() =>
-      plugin.persistence!.validateResourceState({
+      connector.persistence!.validateResourceState({
         resourceType: "incident",
         version: 1,
         state,
       }),
     ).toThrow(/Unsupported resource type/);
     expect(() =>
-      plugin.persistence!.validateResourceState({
+      connector.persistence!.validateResourceState({
         resourceType: "ticket",
         version: 2,
         state,
       }),
     ).toThrow(/Unsupported ticket state version/);
     expect(() =>
-      plugin.persistence!.validateResourceState({
+      connector.persistence!.validateResourceState({
         resourceType: "ticket",
         version: 1,
         state: ["not-an-object"],
@@ -571,7 +573,7 @@ describe("iTop input validation, CRUD, and delete confirmation", () => {
 describe("TeemIP REST commands", () => {
   it("marks commands that register IP addresses or subnets as writes", () => {
     const risk = Object.fromEntries(
-      plugin.actions.map((item) => [item.id, item.riskLevel]),
+      connector.actions.map((item) => [item.id, item.riskLevel]),
     );
     expect(risk.get_teemip_version).toBe("read");
     expect(risk.get_teemip_subnet_ip_counts).toBe("read");

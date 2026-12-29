@@ -1,11 +1,11 @@
 import type {
-  DesktopCodePlugin,
-  DesktopCodePluginAction,
-  DesktopPluginActionRiskLevel,
-  DesktopPluginCodeActionContext,
-  DesktopPluginCodeActionHandlerResult,
-  DesktopPluginFieldDefinition,
-} from "@bitsentry/plugin-sdk";
+  DesktopCodeConnector,
+  DesktopCodeConnectorAction,
+  DesktopConnectorActionRiskLevel,
+  DesktopConnectorCodeActionContext,
+  DesktopConnectorCodeActionHandlerResult,
+  DesktopConnectorFieldDefinition,
+} from "@bitsentry/connector-sdk";
 import {
   checkOperationDeadline,
   collectSecrets,
@@ -13,23 +13,23 @@ import {
   formatNormalizedBaseUrl,
   resolveAllowedBaseUrl,
   validateBaseUrl,
-} from "@bitsentry/plugin-sdk/http";
+} from "@bitsentry/connector-sdk/http";
 import {
   isPlainRecord,
   readOptionalString,
   requireRecord,
   requireSafeInt,
   requireString,
-} from "@bitsentry/plugin-sdk/parsers";
+} from "@bitsentry/connector-sdk/parsers";
 import {
-  CURRENT_PLUGIN_CONTRACT_VERSION,
-  pluginError,
-  pluginField,
-  pluginSuccess,
-} from "@bitsentry/plugin-sdk/runtime";
+  CURRENT_CONNECTOR_CONTRACT_VERSION,
+  connectorError,
+  connectorField,
+  connectorSuccess,
+} from "@bitsentry/connector-sdk/runtime";
 import { buildItopApiError, buildTransportOrHttpError } from "./errors.js";
 
-const PLUGIN_VERSION = "0.3.0";
+const CONNECTOR_VERSION = "0.3.0";
 const ITOP_REST_API_VERSION = "1.4";
 const CLASS_NAME_PATTERN = /^[A-Za-z]\w*$/;
 const COUNT_SUBNET_IPS = "teemip/get_nb_of_registered_ips_in_subnet";
@@ -237,12 +237,12 @@ function postWriteWarning(
   status: number,
   payload: Record<string, unknown>,
   confirmedObjectCount: number | null,
-): DesktopPluginCodeActionHandlerResult {
+): DesktopConnectorCodeActionHandlerResult {
   let desc = "an unrecognized objects shape";
   if (confirmedObjectCount !== null) {
     desc = `${String(confirmedObjectCount)} modified objects`;
   }
-  return pluginSuccess(
+  return connectorSuccess(
     `iTop ${operation} completed with warning: response confirmed ${desc}; verify in iTop before retrying.`,
     {
       ...payload,
@@ -260,7 +260,7 @@ function findObjectError(
   entries: readonly [string, Record<string, unknown>][],
   rawObjects: unknown,
   secrets: readonly string[],
-): DesktopPluginCodeActionHandlerResult | undefined {
+): DesktopConnectorCodeActionHandlerResult | undefined {
   for (const [objectKey, record] of entries) {
     let ok = record.code === 0;
     if (operation === "core/delete") {
@@ -285,9 +285,9 @@ function evaluateItopPayload(
   httpStatus: number,
   rawData: unknown,
   secrets: readonly string[],
-): DesktopPluginCodeActionHandlerResult {
+): DesktopConnectorCodeActionHandlerResult {
   if (!isPlainRecord(rawData)) {
-    return pluginError(502, "iTop response must be a JSON object.", {
+    return connectorError(502, "iTop response must be a JSON object.", {
       category: "upstream",
     });
   }
@@ -303,7 +303,7 @@ function evaluateItopPayload(
     if (SINGLE_OBJECT_WRITES.has(operation) || realDelete) {
       return postWriteWarning(operation, httpStatus, rawData, null);
     }
-    return pluginError(
+    return connectorError(
       502,
       "iTop response contained an invalid objects structure.",
       {
@@ -312,7 +312,7 @@ function evaluateItopPayload(
     );
   }
   if (actionId === "get_object" && entries.length === 0) {
-    return pluginError(404, "iTop object was not found.", {
+    return connectorError(404, "iTop object was not found.", {
       category: "not_found",
     });
   }
@@ -331,14 +331,14 @@ function evaluateItopPayload(
   if (realDelete && entries.length === 0) {
     return postWriteWarning(operation, httpStatus, rawData, 0);
   }
-  return pluginSuccess(`iTop ${operation} succeeded`, rawData, httpStatus);
+  return connectorSuccess(`iTop ${operation} succeeded`, rawData, httpStatus);
 }
 
 async function executeOperation(
-  context: DesktopPluginCodeActionContext,
+  context: DesktopConnectorCodeActionContext,
   operation: string,
-  riskLevel: DesktopPluginActionRiskLevel,
-): Promise<DesktopPluginCodeActionHandlerResult> {
+  riskLevel: DesktopConnectorActionRiskLevel,
+): Promise<DesktopConnectorCodeActionHandlerResult> {
   const url = resolveEndpointUrl(
     context.config?.endpoint ?? context.auth.baseUrl,
   );
@@ -361,7 +361,7 @@ async function executeOperation(
     if (isTimeout) {
       summary = "iTop operation deadline exceeded.";
     }
-    return pluginError(isTimeout ? 504 : 502, summary, {
+    return connectorError(isTimeout ? 504 : 502, summary, {
       category: "upstream",
       ...(isTimeout ? { timedOut: true } : { cancelled: true }),
       attempts: 0,
@@ -392,32 +392,32 @@ async function executeOperation(
   );
 }
 
-const classField = pluginField(
+const classField = connectorField(
   "class",
   "iTop class (UserRequest, Incident, or another installed class)",
   { defaultValue: "UserRequest" },
 );
-const idField = pluginField("id", "Object ID", {
+const idField = connectorField("id", "Object ID", {
   type: "number",
   required: true,
 });
-const fieldsField = pluginField("fields", "iTop attributes (JSON)", {
+const fieldsField = connectorField("fields", "iTop attributes (JSON)", {
   type: "json",
   required: true,
 });
-const outputField = pluginField("outputFields", "Returned attributes", {
+const outputField = connectorField("outputFields", "Returned attributes", {
   defaultValue: "*",
 });
-const commentField = pluginField("comment", "Audit comment");
-const teemipFieldsField = pluginField(
+const commentField = connectorField("comment", "Audit comment");
+const teemipFieldsField = connectorField(
   "fields",
   "Attributes of the new IP address (JSON, optional)",
   { type: "json" },
 );
 
-function teemipClassField(operation: string): DesktopPluginFieldDefinition {
+function teemipClassField(operation: string): DesktopConnectorFieldDefinition {
   const classes = [...(TEEMIP_PARENT_CLASSES.get(operation) ?? [])];
-  return pluginField("class", `Parent class (${classes.join(" or ")})`, {
+  return connectorField("class", `Parent class (${classes.join(" or ")})`, {
     enumValues: classes,
     defaultValue: classes[0],
   });
@@ -427,9 +427,9 @@ function action(
   id: string,
   title: string,
   operation: string,
-  fields: DesktopPluginFieldDefinition[],
-  riskLevel: DesktopPluginActionRiskLevel,
-): DesktopCodePluginAction {
+  fields: DesktopConnectorFieldDefinition[],
+  riskLevel: DesktopConnectorActionRiskLevel,
+): DesktopCodeConnectorAction {
   return {
     id,
     title,
@@ -440,16 +440,16 @@ function action(
   };
 }
 
-/** BitSentry Desktop and Dashboard plugin for iTop REST/JSON CRUD, lifecycle, and TeemIP operations. */
-export const plugin: DesktopCodePlugin = {
+/** BitSentry Desktop and Dashboard connector for iTop REST/JSON CRUD, lifecycle, and TeemIP operations. */
+export const connector: DesktopCodeConnector = {
   metadata: {
-    contractVersion: CURRENT_PLUGIN_CONTRACT_VERSION,
+    contractVersion: CURRENT_CONNECTOR_CONTRACT_VERSION,
     persistence: {
       configVersion: 1,
       destinationField: "endpoint",
       configFields: [
-        pluginField("endpoint", "Instance URL", { required: true }),
-        pluginField("ticketMapping", "Ticket fields and lifecycle mapping", {
+        connectorField("endpoint", "Instance URL", { required: true }),
+        connectorField("ticketMapping", "Ticket fields and lifecycle mapping", {
           type: "json",
         }),
       ],
@@ -481,22 +481,22 @@ export const plugin: DesktopCodePlugin = {
   },
   id: "itop",
   name: "iTop",
-  version: PLUGIN_VERSION,
+  version: CONNECTOR_VERSION,
   type: "data_source",
   description:
     "CRUD for iTop tickets, requests, and CMDB objects, with lifecycle transitions, related-object lookup, and TeemIP IP registration.",
   auth: {
     requiredSets: [["authToken"], ["username", "password"]],
     fields: [
-      pluginField(
+      connectorField(
         "baseUrl",
         "Legacy runbook instance URL (named connections use configuration)",
       ),
-      pluginField("authToken", "iTop application/personal token", {
+      connectorField("authToken", "iTop application/personal token", {
         secret: true,
       }),
-      pluginField("username", "Username (when not using a token)"),
-      pluginField("password", "Password (when not using a token)", {
+      connectorField("username", "Username (when not using a token)"),
+      connectorField("password", "Password (when not using a token)", {
         secret: true,
       }),
     ],
@@ -529,13 +529,13 @@ export const plugin: DesktopCodePlugin = {
       "core/get",
       [
         classField,
-        pluginField("query", "OQL query"),
+        connectorField("query", "OQL query"),
         outputField,
-        pluginField("limit", "Page size (1-100)", {
+        connectorField("limit", "Page size (1-100)", {
           type: "number",
           defaultValue: 25,
         }),
-        pluginField("page", "Page (starts at 1)", {
+        connectorField("page", "Page (starts at 1)", {
           type: "number",
           defaultValue: 1,
         }),
@@ -557,11 +557,11 @@ export const plugin: DesktopCodePlugin = {
         classField,
         idField,
         commentField,
-        pluginField("simulate", "Preview deletion and dependent objects", {
+        connectorField("simulate", "Preview deletion and dependent objects", {
           type: "boolean",
           defaultValue: true,
         }),
-        pluginField("confirmDelete", "Confirm actual deletion", {
+        connectorField("confirmDelete", "Confirm actual deletion", {
           type: "boolean",
           defaultValue: false,
         }),
@@ -575,9 +575,13 @@ export const plugin: DesktopCodePlugin = {
       [
         classField,
         idField,
-        pluginField("stimulus", "Lifecycle stimulus (for example ev_assign)", {
-          required: true,
-        }),
+        connectorField(
+          "stimulus",
+          "Lifecycle stimulus (for example ev_assign)",
+          {
+            required: true,
+          },
+        ),
         { ...fieldsField, required: false },
         outputField,
         commentField,
@@ -591,12 +595,12 @@ export const plugin: DesktopCodePlugin = {
       [
         classField,
         idField,
-        pluginField("relation", "Relation (default impacts)"),
-        pluginField("depth", "Relation depth (1-10)", {
+        connectorField("relation", "Relation (default impacts)"),
+        connectorField("depth", "Relation depth (1-10)", {
           type: "number",
           defaultValue: 1,
         }),
-        pluginField("direction", "Direction", {
+        connectorField("direction", "Direction", {
           enumValues: ["up", "down"],
           defaultValue: "down",
         }),
@@ -616,10 +620,10 @@ export const plugin: DesktopCodePlugin = {
       COUNT_SUBNET_IPS,
       [
         teemipClassField(COUNT_SUBNET_IPS),
-        pluginField("id", "Subnet ID (or use an OQL query)", {
+        connectorField("id", "Subnet ID (or use an OQL query)", {
           type: "number",
         }),
-        pluginField("query", "OQL query selecting subnets"),
+        connectorField("query", "OQL query selecting subnets"),
       ],
       "read",
     ),
@@ -669,4 +673,4 @@ export const plugin: DesktopCodePlugin = {
   ],
 };
 
-export default plugin;
+export default connector;
