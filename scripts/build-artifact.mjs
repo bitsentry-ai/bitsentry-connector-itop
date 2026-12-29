@@ -4,12 +4,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  assertPluginManifestSafety,
-  assertPluginPersistenceContract,
-  assertSupportedPluginContractVersion,
-  desktopCodePluginSchema,
-  toPluginDescriptor,
-} from "@bitsentry/plugin-sdk";
+  assertConnectorManifestSafety,
+  assertConnectorPersistenceContract,
+  assertSupportedConnectorContractVersion,
+  desktopCodeConnectorSchema,
+  toConnectorDescriptor,
+} from "@bitsentry/connector-sdk";
 import * as esbuild from "esbuild";
 
 const require = createRequire(import.meta.url);
@@ -19,38 +19,38 @@ const rootDir = path.resolve(
 );
 const buildDir = path.join(rootDir, "build");
 
-function validatePluginModule(rawPlugin, expectedVersion) {
-  const plugin = desktopCodePluginSchema.parse(rawPlugin);
-  if (plugin.version !== expectedVersion) {
-    throw new Error("Plugin and package versions differ");
+function validateConnectorModule(rawConnector, expectedVersion) {
+  const connector = desktopCodeConnectorSchema.parse(rawConnector);
+  if (connector.version !== expectedVersion) {
+    throw new Error("Connector and package versions differ");
   }
-  assertPluginPersistenceContract(plugin);
-  const descriptor = toPluginDescriptor(plugin);
-  assertSupportedPluginContractVersion(descriptor);
-  assertPluginManifestSafety(descriptor);
+  assertConnectorPersistenceContract(connector);
+  const descriptor = toConnectorDescriptor(connector);
+  assertSupportedConnectorContractVersion(descriptor);
+  assertConnectorManifestSafety(descriptor);
   for (const verb of ["create", "get", "update", "delete"]) {
-    if (!plugin.actions.some((action) => action.id.startsWith(`${verb}_`))) {
+    if (!connector.actions.some((action) => action.id.startsWith(`${verb}_`))) {
       throw new Error(`Missing CRUD action: ${verb}`);
     }
   }
-  return { plugin, descriptor };
+  return { connector, descriptor };
 }
 
 const metadata = JSON.parse(
   await readFile(path.join(rootDir, "package.json"), "utf8"),
 );
-const distModule = require(path.join(rootDir, "dist", "plugin.js"));
-const { plugin, descriptor } = validatePluginModule(
-  distModule.plugin,
+const distModule = require(path.join(rootDir, "dist", "connector.js"));
+const { connector, descriptor } = validateConnectorModule(
+  distModule.connector,
   metadata.version,
 );
 
-const artifactName = `${plugin.id}.plugin.js`;
+const artifactName = `${connector.id}.connector.js`;
 const artifactPath = path.join(buildDir, artifactName);
 await mkdir(buildDir, { recursive: true });
 
 await esbuild.build({
-  entryPoints: [path.join(rootDir, "src", "plugin.ts")],
+  entryPoints: [path.join(rootDir, "src", "connector.ts")],
   outfile: artifactPath,
   bundle: true,
   platform: "node",
@@ -62,7 +62,7 @@ await esbuild.build({
 });
 
 const bundledModule = require(artifactPath);
-validatePluginModule(bundledModule.plugin, metadata.version);
+validateConnectorModule(bundledModule.connector, metadata.version);
 
 const artifact = await readFile(artifactPath);
 await writeFile(
@@ -71,7 +71,7 @@ await writeFile(
 );
 await writeFile(
   path.join(buildDir, "index.yaml"),
-  `plugins:\n  ${plugin.id}:\n    description: ${JSON.stringify(plugin.description)}\n    artifactUrl: "./${artifactName}"\n`,
+  `connectors:\n  ${connector.id}:\n    description: ${JSON.stringify(connector.description)}\n    artifactUrl: "./${artifactName}"\n`,
 );
 await writeFile(
   path.join(buildDir, "checksums.sha256"),

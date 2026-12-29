@@ -1,10 +1,10 @@
 {
-  "name": "@bitsentry/plugin-itop",
+  "name": "@bitsentry/connector-itop",
   "version": "0.3.0",
   "private": true,
   "description": "iTop object CRUD and lifecycle actions for BitSentry Desktop and Dashboard",
-  "main": "./dist/plugin.js",
-  "types": "./dist/plugin.d.ts",
+  "main": "./dist/connector.js",
+  "types": "./dist/connector.d.ts",
   "files": [
     "dist"
   ],
@@ -19,7 +19,7 @@
     "knip": "knip"
   },
   "dependencies": {
-    "@bitsentry/plugin-sdk": "https://github.com/bitsentry-ai/bitsentry-plugin-sdk/releases/download/v0.3.0/bitsentry-plugin-sdk-0.3.0.tgz"
+    "@bitsentry/connector-sdk": "https://github.com/bitsentry-ai/bitsentry-connector-sdk/releases/download/v0.4.0/bitsentry-connector-sdk-0.4.0.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -43,6 +43,6 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bitsentry-ai/bitsentry-plugin-itop.git"
+    "url": "git+https://github.com/bitsentry-ai/bitsentry-connector-itop.git"
   }
 }
