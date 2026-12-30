@@ -29,7 +29,7 @@ import {
 } from "@bitsentry/connector-sdk/runtime";
 import { buildItopApiError, buildTransportOrHttpError } from "./errors.js";
 
-const CONNECTOR_VERSION = "0.3.0";
+const CONNECTOR_VERSION = "0.6.0";
 const ITOP_REST_API_VERSION = "1.4";
 const CLASS_NAME_PATTERN = /^[A-Za-z]\w*$/;
 const COUNT_SUBNET_IPS = "teemip/get_nb_of_registered_ips_in_subnet";
